@@ -23,7 +23,7 @@ Open `http://127.0.0.1:8800/`, pick your face and choose a passphrase.
 ## What it does today
 
 - **Seats.** Each person gets three seats (Chief of Staff, Research, Builder). You talk to one seat at a time; each seat works on one task at a time, and different seats work in parallel.
-- **Artifacts.** A seat hands over longer work as a document or a page. It opens on the canvas, is kept as numbered revisions, and can be shared into a room.
+- **Artifacts.** A seat hands over longer work as a document or a page. It opens on the canvas, is kept as numbered revisions, and can be shared into a room. Every revision stays readable: step back through them, see what changed between two, and make an earlier one current again (which adds a revision and removes none).
 - **Connections.** Read-only access you give your seats: the public web (search and reading pages) and folders on the machine. Make one on the Connections page, or let a seat ask with an approval card; the card is worded by Reason, not by the model, and granting it lets the seat carry on. Reason does the looking up itself: the seat asks, Reason reads, and every lookup is listed under the answer and written to the event log. Connections are never used in rooms.
 - **Approval cards.** A seat that needs access asks; you grant or decline, and the decision is recorded. Requests for anything other than the web or a folder (an account, a calendar) are recorded and connect nothing.
 - **Memory.** Notes kept across threads. You add them on the Memory page, or a seat keeps one when you tell it something lasting. Every seat is shown the workspace's notes at the start of a turn, each marked as told by you or noted by a seat and not checked. You can forget any note. Notes are never shown in rooms.

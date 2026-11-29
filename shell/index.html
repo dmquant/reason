@@ -159,6 +159,16 @@ th{font-weight:600;color:var(--muted)} tr:last-child td{border-bottom:0}
 .check{display:flex;align-items:center;gap:8px;padding:4px 0}
 iframe.page{width:100%;height:100%;border:0;background:#fff;display:block}
 .pagewrap{flex:1;min-height:0}
+.revbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 12px 6px 18px;border-bottom:1px solid var(--line)}
+.revbar .btn{padding:4px 10px;font-weight:500}
+.revbar .btn[disabled]{opacity:.4;cursor:default}
+.revbar .btn.on{border-color:var(--accent);color:var(--accent)}
+.diff{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:calc(12.5px*var(--scale));line-height:1.5;border:1px solid var(--line);border-radius:14px;background:var(--s1);overflow:hidden}
+.diff div{padding:0 10px 0 28px;white-space:pre-wrap;overflow-wrap:anywhere;position:relative;min-height:1.5em}
+.diff div::before{position:absolute;left:10px;color:var(--muted)}
+.diff .add{background:rgba(5,150,105,.14)} .diff .add::before{content:'+';color:var(--ok)}
+.diff .del{background:rgba(220,38,38,.12)} .diff .del::before{content:'\2212';color:var(--bad)}
+.diff .gap{color:var(--muted);background:var(--s2);text-align:center;padding:2px 10px}
 .working-line{display:flex;align-items:center;gap:8px;color:var(--muted);margin-bottom:20px}
 .item{padding:10px;border-bottom:1px solid var(--line)}
 .item:last-child{border-bottom:0}
@@ -220,9 +230,10 @@ var ORIGIN={measured:'measured by the system',person:'entered by a person',model
 /* ---------- state ---------- */
 var D=null;                 // what the server says this person can see
 var PEOPLE=[];              // sign-in screen
-var S={view:'chat',thread:null,art:null,to:null,pop:null,expand:false,pick:null,err:'',keep:{},sending:false,roomMembers:{},
+var S={view:'chat',thread:null,art:null,rev:null,cmp:false,to:null,pop:null,expand:false,pick:null,err:'',keep:{},sending:false,roomMembers:{},
   sf:{seat:null,kind:'daily',days:{}},noteSeat:''};   // the new-schedule form, and who a new note is for
 var CONTENT={};             // artifact text by id:rev
+var SOURCE={};              // a revision's source text by id:rev, loaded only to compare revisions
 var by2=function(list,name){for(var i=0;i<list.length;i++)if(list[i].name===name)return list[i];return null};
 var by=function(list,id){for(var i=0;i<list.length;i++)if(list[i].id===id)return list[i];return null};
 var thread=function(){return D&&S.thread?by(D.threads,S.thread):null};
@@ -441,20 +452,72 @@ function canvas(force){
   if(S.art&&!a)S.art=null;
   sh.dataset.canvas=a?'open':'empty'; sh.dataset.expand=S.expand?'1':'0';
   var rooms=D.threads.filter(function(t){return t.kind==='room'});
-  var ck=a?a.id+':'+a.rev:'';
-  var sig=ck+'|'+S.pop+'|'+(CONTENT[ck]!==undefined)+'|'+rooms.length+'|'+sh.dataset.dev;
+  // S.rev is the revision being looked at; null means the current one, so a new revision shows up by itself.
+  var R=a?(S.rev&&a.revs.filter(function(r){return r.rev===S.rev})[0])||a.revs[a.revs.length-1]:null;
+  if(a&&R.rev===a.rev)S.rev=null;
+  var at=a?a.revs.indexOf(R):0, prev=a&&at>0?a.revs[at-1]:null, cmp=!!(a&&S.cmp&&prev);
+  var ck=a?a.id+':'+R.rev:'', pk=prev?a.id+':'+prev.rev:'';
+  var sig=ck+'|'+(a?a.rev:'')+'|'+cmp+'|'+S.pop+'|'+(CONTENT[ck]!==undefined)+'|'+(!!SOURCE[ck])+'|'+(!!SOURCE[pk])+'|'+rooms.length+'|'+sh.dataset.dev;
   if(sig===canvasSig&&!force)return; canvasSig=sig;
   if(!a){$('#canvas').innerHTML='<div class="empty"><div>Nothing open<div class="small">Artifacts you open appear here.</div></div></div>';return;}
-  var body;
-  if(a.kind==='page')body='<div class="pagewrap"><iframe class="page" sandbox title="'+h(a.title)+'" src="/api/artifacts/'+a.id+'/raw?rev='+a.rev+'"></iframe></div>';
+  var q='?rev='+R.rev, body;
+  if(cmp){
+    [[ck,R.rev],[pk,prev.rev]].forEach(function(x){if(SOURCE[x[0]]===undefined){SOURCE[x[0]]=null;api('GET','/api/artifacts/'+a.id+'/content?rev='+x[1]+'&source=1').then(function(r){SOURCE[x[0]]={text:r.text};canvas()}).catch(function(e){SOURCE[x[0]]={error:e.message};canvas()});}});
+    var A=SOURCE[pk],B=SOURCE[ck];
+    body='<div class="scroll"><div class="col">'+(!A||!B?'<p class="muted">Loading…</p>':A.error||B.error?'<p class="muted">Could not load both revisions: '+h(A.error||B.error)+'</p>':diffHtml(A.text,B.text,prev.rev,R.rev))+'</div></div>';
+  }
+  else if(R.kind==='page')body='<div class="pagewrap"><iframe class="page" sandbox title="'+h(a.title)+'" src="/api/artifacts/'+a.id+'/raw'+q+'"></iframe></div>';
   else{
-    if(CONTENT[ck]===undefined){api('GET','/api/artifacts/'+a.id+'/content').then(function(r){CONTENT[r.id+':'+r.rev]=r.text;canvas()}).catch(function(e){CONTENT[ck]='Could not load this artifact: '+e.message;canvas()});}
+    if(CONTENT[ck]===undefined){api('GET','/api/artifacts/'+a.id+'/content'+q).then(function(r){CONTENT[r.id+':'+r.rev]=r.text;canvas()}).catch(function(e){CONTENT[ck]='Could not load this artifact: '+e.message;canvas()});}
     body='<div class="scroll"><div class="col"><div class="doc md">'+(CONTENT[ck]===undefined?'<p class="muted">Loading…</p>':md(CONTENT[ck]))+'</div></div></div>';
   }
+  var many=a.revs.length>1, old=R.rev!==a.rev;
+  var revbar=many?'<div class="revbar small">'+
+    '<button class="btn" data-act="rev" data-arg="'+(prev?prev.rev:'')+'"'+(prev?'':' disabled')+' aria-label="Earlier revision">'+ic('back')+'</button>'+
+    '<span>Revision '+R.rev+' of '+a.rev+(old?'':' · current')+'</span>'+
+    '<button class="btn" data-act="rev" data-arg="'+(old?a.revs[at+1].rev:'')+'"'+(old?'':' disabled')+' aria-label="Later revision" style="transform:scaleX(-1)">'+ic('back')+'</button>'+
+    (prev?'<button class="btn'+(cmp?' on':'')+'" data-act="cmp" aria-pressed="'+cmp+'">'+(cmp?'Showing changes from revision '+prev.rev:'Show changes from revision '+prev.rev)+'</button>':'')+
+    (old&&a.mine?'<button class="btn" data-act="restore" data-arg="'+R.rev+'">Make this the current revision</button>':'')+
+    (old?'<button class="btn" data-act="rev" data-arg="">Back to current</button>':'')+'</div>':'';
   $('#canvas').innerHTML='<div class="head" style="position:relative"><button class="ib only-phone" data-act="closeart" aria-label="Back">'+ic('back')+'</button><div class="title"><span>'+h(a.title)+'</span></div><span class="sp"></span>'+
    (a.mine?'<button class="ib" data-act="pop" data-arg="share" aria-label="Share">'+ic('share')+'</button>':'')+'<button class="ib only-wide" data-act="expand" aria-label="Expand">'+ic('expand')+'</button><button class="ib only-wide" data-act="closeart" aria-label="Close">'+ic('close')+'</button>'+
    (S.pop==='share'?'<div class="pop" style="top:50px;right:12px"><div class="small muted" style="padding:6px 10px">Share with</div>'+(rooms.map(function(t){return row('share',t.id,ic('room'),h(t.title),h(t.sub),'')}).join('')||'<div class="small muted" style="padding:6px 10px">No rooms yet. Make one under Threads.</div>')+'</div>':'')+
-   '</div><div class="small muted" style="flex:none;padding:8px 18px;border-bottom:1px solid var(--line)">'+h(a.byName)+(a.hand?' ('+h(a.hand)+')':'')+' · revision '+a.rev+' · '+h(when(a.updatedAt))+' · drafted by a model, not checked</div>'+body;
+   '</div><div class="small muted" style="flex:none;padding:8px 18px;border-bottom:1px solid var(--line)">'+h(R.byName)+(R.hand?' ('+h(R.hand)+')':'')+' · revision '+R.rev+' · '+h(when(R.at))+' · '+
+   (R.restoredFrom?'revision '+R.restoredFrom+' made current again by a person':h(ORIGIN[R.origin]||''))+'</div>'+revbar+body;
+}
+/* ---------- what changed between two revisions, line by line ---------- */
+function diffLines(a,b){
+  // Longest common subsequence over lines. Returns [kind,text] with kind ' ', '-' or '+'. Null when the texts are too large to compare here.
+  var n=a.length,m=b.length,s=0,e=0;
+  while(s<n&&s<m&&a[s]===b[s])s++;
+  while(e<n-s&&e<m-s&&a[n-1-e]===b[m-1-e])e++;
+  var A=a.slice(s,n-e),B=b.slice(s,m-e),x=A.length,y=B.length;
+  if(x*y>4e6)return null;
+  var w=y+1,T=new Uint32Array((x+1)*w),i,j;
+  for(i=x-1;i>=0;i--)for(j=y-1;j>=0;j--)T[i*w+j]=A[i]===B[j]?T[(i+1)*w+j+1]+1:Math.max(T[(i+1)*w+j],T[i*w+j+1]);
+  var out=a.slice(0,s).map(function(l){return [' ',l]});
+  i=0;j=0;
+  while(i<x&&j<y){if(A[i]===B[j]){out.push([' ',A[i]]);i++;j++}else if(T[(i+1)*w+j]>=T[i*w+j+1]){out.push(['-',A[i++]])}else out.push(['+',B[j++]]);}
+  while(i<x)out.push(['-',A[i++]]);
+  while(j<y)out.push(['+',B[j++]]);
+  return out.concat(a.slice(n-e).map(function(l){return [' ',l]}));
+}
+function diffHtml(before,after,revA,revB){
+  if(before===after)return '<p class="muted">Revisions '+revA+' and '+revB+' have the same content.</p>';
+  var d=diffLines(String(before).replace(/\r/g,'').split('\n'),String(after).replace(/\r/g,'').split('\n'));
+  if(!d)return '<p class="muted">These revisions are too large to compare line by line here. Open each one to read it.</p>';
+  var add=0,del=0,keep=[],i,k;
+  d.forEach(function(x){if(x[0]==='+')add++;else if(x[0]==='-')del++});
+  // show changed lines with three unchanged lines either side; fold the rest
+  for(i=0;i<d.length;i++)if(d[i][0]!==' ')for(k=Math.max(0,i-3);k<=Math.min(d.length-1,i+3);k++)keep[k]=true;
+  var out='',skipped=0;
+  for(i=0;i<d.length;i++){
+    if(!keep[i]){skipped++;continue}
+    if(skipped){out+='<div class="gap">'+skipped+' unchanged line'+(skipped>1?'s':'')+'</div>';skipped=0}
+    out+='<div class="'+(d[i][0]==='+'?'add':d[i][0]==='-'?'del':'')+'">'+(h(d[i][1])||'&nbsp;')+'</div>';
+  }
+  if(skipped)out+='<div class="gap">'+skipped+' unchanged line'+(skipped>1?'s':'')+'</div>';
+  return '<p class="small muted" style="margin:0 0 8px">From revision '+revA+' to revision '+revB+': '+add+' line'+(add===1?'':'s')+' added, '+del+' removed. This compares the source text, not how it looks.</p><div class="diff">'+out+'</div>';
 }
 function layer(){
   var out='';
@@ -515,8 +578,11 @@ var A={
  seat:function(a){S.to=a;S.view='chat';S.pop=null;draw();var i=$('#input');if(i)i.focus();},
  to:function(a){S.to=a;S.pop=null;left();var i=$('#input');if(i)i.focus();},
  hand:function(a){var p=a.split(':');api('POST','/api/seats/'+p[0]+'/hand',{hand:p[1]}).catch(fail);},
- open:function(a){S.art=a;S.pop=null;if($('#shell').dataset.dev!=='desktop')S.expand=false;draw();},
- closeart:function(){S.art=null;S.expand=false;S.pop=null;draw();},
+ open:function(a){S.art=a;S.rev=null;S.cmp=false;S.pop=null;if($('#shell').dataset.dev!=='desktop')S.expand=false;draw();},
+ closeart:function(){S.art=null;S.rev=null;S.cmp=false;S.expand=false;S.pop=null;draw();},
+ rev:function(a){S.rev=a?Number(a):null;canvas();},
+ cmp:function(){S.cmp=!S.cmp;canvas();},
+ restore:function(a){var id=S.art;api('POST','/api/artifacts/'+id+'/restore',{rev:Number(a)}).then(function(r){S.rev=null;S.cmp=false;toast('Revision '+a+' is current again, as revision '+r.rev)}).catch(fail);},
  expand:function(){S.expand=!S.expand;canvas(true);},
  pop:function(a){S.pop=S.pop===a?null:a;left();canvas();},
  palette:function(){S.pop='palette';layer();},

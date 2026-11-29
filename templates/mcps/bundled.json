@@ -1,0 +1,11 @@
+{
+  "$schema": "https://reason.systems/schemas/mcp-bundled.json",
+  "version": "1.0.0",
+  "mcpServers": {
+    "archon-agora": {
+      "command": "node",
+      "args": ["templates/workspaces/ros-epistemic/adjudicator.ts"],
+      "description": "Bundled: ROS Epistemic Belnap Adjudication Gateway"
+    }
+  }
+}

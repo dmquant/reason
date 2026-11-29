@@ -1,3 +1,4 @@
+import path from 'node:path';
 // Autonomous Dynamic MCP Stdio Engine for Reason.
 // Allows seats or extensions to register and execute tools via stdio MCP child processes,
 // without requiring static mcp_config.json files.
@@ -270,23 +271,76 @@ export class DynamicMcpRegistry {
 
 import { existsSync, readFileSync } from 'node:fs';
 
-export function loadDefaultMcpConfig(homeDir = '/Users/daoming/.reason'): void {
-  const file = path.join(homeDir, 'mcp.json');
-  if (!existsSync(file)) return;
-  try {
-    const raw = JSON.parse(readFileSync(file, 'utf8'));
-    const servers = raw.mcpServers || {};
-    const reg = DynamicMcpRegistry.get();
-    for (const [name, cfg] of Object.entries(servers) as [string, any][]) {
-      reg.register({
-        name,
-        command: cfg.command,
-        args: cfg.args,
-        env: cfg.env,
-        cwd: cfg.cwd,
-      });
-    }
-  } catch (err) {
-    // Ignore invalid JSON in default config
+export interface McpRegistrySummary {
+  bundledCount: number;
+  userCount: number;
+  activeServers: string[];
+}
+
+/**
+ * Two-tier Cascading MCP Loader:
+ * 1. Bundled MCPs (Layer 1A): Shipped upstream in templates/mcps/bundled.json (Read-Only)
+ * 2. User MCPs (Layer 1B): Local overrides in ~/.reason/mcp.json (Sovereign Override)
+ * User configurations override bundled configurations with identical names,
+ * while new upstream bundled tools populate seamlessly without clobbering user keys.
+ */
+export function loadCascadingMcpConfig(opts: {
+  repoDir?: string;
+  homeDir?: string;
+} = {}): McpRegistrySummary {
+  const repoDir = opts.repoDir || path.resolve(import.meta.dirname, '..');
+  const homeDir = opts.homeDir || '/Users/daoming/.reason';
+
+  const reg = DynamicMcpRegistry.get();
+  let bundledCount = 0;
+  let userCount = 0;
+
+  // 1. Layer 1A: Bundled Upstream Defaults
+  const bundledFile = path.join(repoDir, 'templates', 'mcps', 'bundled.json');
+  if (existsSync(bundledFile)) {
+    try {
+      const raw = JSON.parse(readFileSync(bundledFile, 'utf8'));
+      const servers = raw.mcpServers || {};
+      for (const [name, cfg] of Object.entries(servers) as [string, any][]) {
+        reg.register({
+          name,
+          command: cfg.command,
+          args: cfg.args,
+          env: cfg.env,
+          cwd: cfg.cwd || repoDir,
+        });
+        bundledCount++;
+      }
+    } catch (_) {}
   }
+
+  // 2. Layer 1B: User-Space Sovereign Overrides
+  const userFile = path.join(homeDir, 'mcp.json');
+  if (existsSync(userFile)) {
+    try {
+      const raw = JSON.parse(readFileSync(userFile, 'utf8'));
+      const servers = raw.mcpServers || {};
+      for (const [name, cfg] of Object.entries(servers) as [string, any][]) {
+        // User config overrides bundled config of the same name
+        reg.register({
+          name,
+          command: cfg.command,
+          args: cfg.args,
+          env: cfg.env,
+          cwd: cfg.cwd,
+        });
+        userCount++;
+      }
+    } catch (_) {}
+  }
+
+  return {
+    bundledCount,
+    userCount,
+    activeServers: reg.listServers(),
+  };
+}
+
+export function loadDefaultMcpConfig(homeDir?: string): void {
+  loadCascadingMcpConfig({ homeDir });
 }

@@ -7,7 +7,10 @@ import { Auth } from './auth.ts';
 
 const SHELL = path.join(import.meta.dirname, '..', 'shell', 'index.html');
 const TEMPLATE = path.join(import.meta.dirname, '..', 'templates', 'workspaces', 'starter', 'workspace.json');
-export const loadTemplate = async () => JSON.parse(await readFile(TEMPLATE, 'utf8'));
+export const loadTemplate = async (templateName = 'starter') => {
+  const file = path.join(import.meta.dirname, '..', 'templates', 'workspaces', templateName, 'workspace.json');
+  return JSON.parse(await readFile(file, 'utf8'));
+};
 
 const SHELL_CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'none'";
 // Pages written by a model are untrusted: no scripts, no network, no access to the shell's origin.
@@ -99,7 +102,7 @@ export function createServer(kernel: Kernel, auth: Auth): http.Server {
       if (method === 'POST' && p === '/api/people') {
         if (!kernel.state.people.get(me)!.owner) throw new HttpError(403, 'Only the owner of this deployment can add people.');
         const b = await body(req);
-        const person = kernel.addPerson(String(b.name || ''), await loadTemplate(), { kind: 'person', id: me });
+        const person = kernel.addPerson(String(b.name || ''), await loadTemplate(b.template || 'starter'), { kind: 'person', id: me });
         return send(200, { person: person.id });
       }
       let m: RegExpMatchArray | null;

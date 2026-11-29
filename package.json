@@ -1,0 +1,13 @@
+{
+  "name": "rsn",
+  "version": "0.1.0",
+  "description": "Reason: a personal, self-hosted system of seats that work from evidence.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=24" },
+  "bin": { "rsn": "bin/rsn.mjs" },
+  "scripts": {
+    "start": "node bin/rsn.mjs serve",
+    "test": "node --test --disable-warning=ExperimentalWarning test/*.test.ts"
+  }
+}

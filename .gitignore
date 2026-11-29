@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+*.log
+# Workspace data never lives in the repository. It is kept in $RSN_HOME (default ~/.reason).
+/home/
+/.reason/

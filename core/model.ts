@@ -60,10 +60,20 @@ export interface Task {
   step: string | null; lookups: number;
 }
 
+/** One saved state of an artifact. Revisions are never rewritten or removed; restoring an old one adds a new one. */
+export interface Revision {
+  rev: number; kind: 'document' | 'page'; file: string; sha256: string;
+  by: Actor; byName: string; hand: string | null; origin: Origin; at: string;
+  /** Set when a person made an earlier revision current again. */
+  restoredFrom: number | null;
+}
+
 export interface Artifact {
   id: string; person: string; title: string; kind: 'document' | 'page';
   by: Actor; byName: string; hand: string | null; rev: number; file: string; sha256: string;
   thread: string | null; sharedWith: string[]; updatedAt: string; seq: number;
+  /** Every revision, oldest first. The fields above describe the last one. */
+  revs: Revision[];
 }
 
 export interface Approval {
@@ -183,6 +193,10 @@ export function reduce(s: State, e: Event): void {
         id: d.id, person: d.person, title: d.title, kind: d.kind, by: e.actor, byName: d.byName, hand: d.hand || null,
         rev: d.rev, file: d.file, sha256: d.sha256, thread: d.thread || null,
         sharedWith: prev ? prev.sharedWith : [], updatedAt: e.ts, seq: e.seq,
+        revs: [...(prev ? prev.revs : []), {
+          rev: d.rev, kind: d.kind, file: d.file, sha256: d.sha256, by: e.actor, byName: d.byName, hand: d.hand || null,
+          origin: e.origin, at: e.ts, restoredFrom: d.restoredFrom || null,
+        }],
       });
       break;
     }

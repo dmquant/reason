@@ -1,11 +1,11 @@
 // The kernel: commands in, events out. State is whatever the event log says it is.
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import path from 'node:path';
 import { EventLog } from './store.ts';
 import { emptyState, reduce, Refused } from './model.ts';
-import type { Actor, Approval, Artifact, Connection, Event, Memory, Origin, Person, Schedule, Seat, Source, State, Task, Thread } from './model.ts';
+import type { Actor, Approval, Artifact, Connection, Event, Memory, Origin, Person, Revision, Schedule, Seat, Source, State, Task, Thread } from './model.ts';
 import { describe, nextAfter, parseCadence, stamp } from './cadence.ts';
 import { buildPrompt, parseReply } from './protocol.ts';
 import type { Hand } from './hands.ts';
@@ -276,22 +276,52 @@ export class Kernel {
     return a.sharedWith.some((tid) => { const t = this.state.threads.get(tid); return !!t && this.canSee(person, t); });
   }
 
-  readArtifact(person: string, artifactId: string): { artifact: Artifact; body: string } {
+  /** The current revision, or an earlier one by number. The file read is always one the event log named. */
+  readArtifact(person: string, artifactId: string, rev?: number): { artifact: Artifact; revision: Revision; body: string } {
     const a = this.state.artifacts.get(artifactId);
     if (!a || !this.canSeeArtifact(person, a)) throw new Refused('That artifact does not exist or is not shared with you.');
-    return { artifact: a, body: readFileSync(path.join(this.home, a.file), 'utf8') };
+    const revision = a.revs.find((r) => r.rev === (rev ?? a.rev));
+    if (!revision) throw new Refused(`"${a.title}" has no revision ${rev}.`);
+    return { artifact: a, revision, body: readFileSync(path.join(this.home, revision.file), 'utf8') };
+  }
+
+  /** Write a revision's file whole or not at all: a crash mid-write must not leave half a revision behind. */
+  private writeRevision(person: string, aid: string, rev: number, kind: 'document' | 'page', body: string): { rel: string; sha256: string } {
+    const rel = path.join('people', person, 'artifacts', aid, `r${rev}.${kind === 'page' ? 'html' : 'md'}`);
+    const abs = path.join(this.home, rel);
+    mkdirSync(path.dirname(abs), { recursive: true });
+    writeFileSync(abs + '.tmp', body);
+    renameSync(abs + '.tmp', abs);
+    return { rel, sha256: createHash('sha256').update(body).digest('hex') };
+  }
+
+  /** A person makes an earlier revision current again. History is kept: this adds a revision, it removes none. */
+  restore(person: string, artifactId: string, rev: number): number {
+    const a = this.state.artifacts.get(artifactId);
+    if (!a || a.person !== person) throw new Refused('You can only restore your own artifacts.');
+    const from = a.revs.find((r) => r.rev === rev);
+    if (!from) throw new Refused(`"${a.title}" has no revision ${rev}.`);
+    if (from.rev === a.rev) throw new Refused(`Revision ${rev} is already the current one.`);
+    const body = readFileSync(path.join(this.home, from.file), 'utf8');
+    const next = a.rev + 1;
+    const { rel, sha256 } = this.writeRevision(a.person, a.id, next, from.kind, body);
+    this.emit('artifact.saved', { kind: 'person', id: person }, 'person', {
+      id: a.id, person: a.person, title: a.title, kind: from.kind, rev: next, file: rel, sha256,
+      byName: this.state.people.get(person)!.name, hand: null, thread: a.thread, restoredFrom: from.rev,
+    });
+    return next;
   }
 
   private saveArtifact(seat: Seat, task: Task, hand: string, art: { title: string; kind: 'document' | 'page'; body: string }): string {
     const existing = [...this.state.artifacts.values()].find((a) => a.person === seat.person && a.title.toLowerCase() === art.title.toLowerCase());
     const aid = existing ? existing.id : id('a');
+    // A seat that hands back the same content has not revised anything: no new revision is recorded.
+    if (existing && existing.kind === art.kind && existing.sha256 === createHash('sha256').update(art.body).digest('hex')) return aid;
     const rev = existing ? existing.rev + 1 : 1;
-    const rel = path.join('people', seat.person, 'artifacts', aid, `r${rev}.${art.kind === 'page' ? 'html' : 'md'}`);
-    mkdirSync(path.dirname(path.join(this.home, rel)), { recursive: true });
-    writeFileSync(path.join(this.home, rel), art.body);
+    const { rel, sha256 } = this.writeRevision(seat.person, aid, rev, art.kind, art.body);
     this.emit('artifact.saved', { kind: 'seat', id: seat.id }, 'model', {
       id: aid, person: seat.person, title: existing ? existing.title : art.title, kind: art.kind, rev, file: rel,
-      sha256: createHash('sha256').update(art.body).digest('hex'), byName: seat.name, hand, thread: task.thread, task: task.id,
+      sha256, byName: seat.name, hand, thread: task.thread, task: task.id,
     });
     return aid;
   }
@@ -580,7 +610,10 @@ export class Kernel {
       seats: [...s.seats.values()].filter((x) => x.person === personId).map((x) => ({ id: x.id, name: x.name, role: x.role, hand: x.hand, status: this.seatStatus(x) })),
       threads: outThreads,
       artifacts: [...s.artifacts.values()].filter((a) => this.canSeeArtifact(personId, a)).sort((a, b) => b.seq - a.seq)
-        .map((a) => ({ id: a.id, title: a.title, kind: a.kind, byName: a.byName, hand: a.hand, rev: a.rev, mine: a.person === personId, updatedAt: a.updatedAt, sha256: a.sha256 })),
+        .map((a) => ({
+          id: a.id, title: a.title, kind: a.kind, byName: a.byName, hand: a.hand, rev: a.rev, mine: a.person === personId, updatedAt: a.updatedAt, sha256: a.sha256,
+          revs: a.revs.map((r) => ({ rev: r.rev, kind: r.kind, byName: r.byName, hand: r.hand, origin: r.origin, at: r.at, sha256: r.sha256, restoredFrom: r.restoredFrom })),
+        })),
       approvals: [...s.approvals.values()].filter((a) => approvalIds.has(a.id)).map((a) => ({ ...a, mine: a.person === personId })),
       tasks: [...s.tasks.values()].filter((t) => t.person === personId || threadIds.has(t.thread)).sort((a, b) => b.seq - a.seq).slice(0, 200)
         .map((t) => ({ ...t, seatName: s.seats.get(t.seat)?.name || '?' })),

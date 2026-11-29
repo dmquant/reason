@@ -147,10 +147,19 @@ export function createServer(kernel: Kernel, auth: Auth): http.Server {
         kernel.share(me, m[1], String(b.thread || ''));
         return send(200, { ok: true });
       }
+      if (method === 'POST' && (m = p.match(/^\/api\/artifacts\/([\w]+)\/restore$/))) {
+        const b = await body(req);
+        if (!Number.isInteger(b.rev) || b.rev < 1) throw new HttpError(400, 'Say which revision to restore.');
+        return send(200, { rev: kernel.restore(me, m[1], b.rev) });
+      }
+      // ?rev=N reads an earlier revision. ?source=1 also returns a page's HTML as text, for comparing revisions;
+      // it is JSON, so nothing in it is rendered by the browser.
       if (method === 'GET' && (m = p.match(/^\/api\/artifacts\/([\w]+)\/(content|raw)$/))) {
-        const { artifact, body: text } = kernel.readArtifact(me, m[1]);
-        if (m[2] === 'content') return send(200, { id: artifact.id, kind: artifact.kind, rev: artifact.rev, text: artifact.kind === 'document' ? text : '' });
-        if (artifact.kind !== 'page') throw new HttpError(404, 'Only pages have a raw view.');
+        const q = url.searchParams.get('rev');
+        if (q !== null && !/^[1-9]\d{0,8}$/.test(q)) throw new HttpError(400, 'A revision is a whole number from 1.');
+        const { artifact, revision, body: text } = kernel.readArtifact(me, m[1], q === null ? undefined : Number(q));
+        if (m[2] === 'content') return send(200, { id: artifact.id, kind: revision.kind, rev: revision.rev, text: revision.kind === 'document' || url.searchParams.get('source') === '1' ? text : '' });
+        if (revision.kind !== 'page') throw new HttpError(404, 'Only pages have a raw view.');
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': PAGE_CSP, 'x-content-type-options': 'nosniff' });
         return res.end(text);
       }

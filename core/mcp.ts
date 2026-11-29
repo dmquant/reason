@@ -267,3 +267,26 @@ export class DynamicMcpRegistry {
     return client.callTool(toolName, args);
   }
 }
+
+import { existsSync, readFileSync } from 'node:fs';
+
+export function loadDefaultMcpConfig(homeDir = '/Users/daoming/.reason'): void {
+  const file = path.join(homeDir, 'mcp.json');
+  if (!existsSync(file)) return;
+  try {
+    const raw = JSON.parse(readFileSync(file, 'utf8'));
+    const servers = raw.mcpServers || {};
+    const reg = DynamicMcpRegistry.get();
+    for (const [name, cfg] of Object.entries(servers) as [string, any][]) {
+      reg.register({
+        name,
+        command: cfg.command,
+        args: cfg.args,
+        env: cfg.env,
+        cwd: cfg.cwd,
+      });
+    }
+  } catch (err) {
+    // Ignore invalid JSON in default config
+  }
+}

@@ -1,3 +1,4 @@
+import { DynamicMcpRegistry } from './mcp.ts';
 // What a seat can ask Reason to look up once its person has made a connection.
 // Reason runs every request itself, so the limits here hold whatever the model writes:
 // reading only, public web addresses only, and files only inside a connected folder.
@@ -291,6 +292,9 @@ export function describeTools(ctx: ToolContext): string[] {
     out.push('<use tool="files.find" folder="Name" text="words to look for"/>  (file names and lines of text files that contain it)');
     out.push('<use tool="files.read" folder="Name" path="sub/folder/file.md"/>  (a text file)');
   }
+    for (const toolDesc of DynamicMcpRegistry.get().describeAllTools()) {
+    out.push(toolDesc);
+  }
   return out;
 }
 
@@ -304,6 +308,10 @@ export async function runTool(call: ToolCall, ctx: ToolContext): Promise<ToolRes
     if (call.tool === 'files.list') return filesList(call.args, ctx);
     if (call.tool === 'files.read') return filesRead(call.args, ctx);
     if (call.tool === 'files.find') return filesFind(call.args, ctx);
+    if (call.tool.startsWith('mcp.')) {
+      const mcpRes = await DynamicMcpRegistry.get().execute(call.tool, call.args);
+      if (mcpRes) return mcpRes;
+    }
     return fail(arg, `there is no tool called ${call.tool}`);
   } catch (err) {
     return fail(arg, err instanceof Error ? err.message : String(err));

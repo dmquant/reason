@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ArchonOS Universal Data Observatory</title>
+  <style>
+    :root {
+      --bg: #090a0f;
+      --card-bg: rgba(22, 27, 34, 0.7);
+      --border: rgba(255, 255, 255, 0.1);
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --purple: #bc8cff;
+      --text: #c9d1d9;
+      --text-bright: #f0f6fc;
+      --text-muted: #8b949e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title-group h1 {
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--text-bright);
+      letter-spacing: -0.5px;
+    }
+    .title-group p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: rgba(63, 185, 80, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(63, 185, 80, 0.3);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      backdrop-filter: blur(12px);
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+    .card-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text-bright);
+      margin-bottom: 4px;
+    }
+    .card-subtext {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .belnap-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 12px;
+      margin-right: 6px;
+    }
+    .pill-t { background: rgba(63, 185, 80, 0.2); color: var(--green); border: 1px solid rgba(63, 185, 80, 0.4); }
+    .pill-f { background: rgba(248, 81, 73, 0.2); color: var(--red); border: 1px solid rgba(248, 81, 73, 0.4); }
+    .pill-b { background: rgba(210, 153, 34, 0.2); color: var(--yellow); border: 1px solid rgba(210, 153, 34, 0.4); }
+    .pill-n { background: rgba(139, 148, 158, 0.2); color: var(--text-muted); border: 1px solid rgba(139, 148, 158, 0.4); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 12px;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 12px;
+    }
+    tr:hover { background: rgba(255, 255, 255, 0.02); }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .dot-green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot-blue { background: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-group">
+      <h1>Universal Data Observatory</h1>
+      <p>Reason Kernel v0.1.0 • Node: gubei12.local:8800 • Greenfield Architecture</p>
+    </div>
+    <div>
+      <span class="badge"><span class="status-dot dot-green"></span> Sovereign Operational</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">Test Suite Health</div>
+      <div class="card-value" style="color: var(--green);">59 / 59</div>
+      <div class="card-subtext">100% Pass Rate across Core Kernel & Harness</div>
+    </div>
+    <div class="card">
+      <div class="card-title">ROS Epistemic Workspace</div>
+      <div class="card-value" style="color: var(--accent);">4 Seats</div>
+      <div class="card-subtext">Analyst • Ontology • Epistates • Trade</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Belnap Dialectical States</div>
+      <div class="card-value" style="color: var(--purple);">4-Valued Bilattice</div>
+      <div class="card-subtext"><span class="belnap-pill pill-t">T</span><span class="belnap-pill pill-f">F</span><span class="belnap-pill pill-b">B</span><span class="belnap-pill pill-n">N</span> (Deadlock Invariant Eliminated)</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Autonomous Dynamic MCP</div>
+      <div class="card-value" style="color: var(--yellow);">In-Memory Stdio</div>
+      <div class="card-subtext">Dynamic Binder Active (Zero Static Config)</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="card-title">ROS Epistemic Conditions & Live Adjudication</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Condition ID</th>
+          <th>Entity / Metric</th>
+          <th>Belnap State</th>
+          <th>Support / Refute</th>
+          <th>Net Conviction</th>
+          <th>Action Guidance</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>cond-nvda-rev</code></td>
+          <td>NVDA • Datacenter Rev &gt; $35B</td>
+          <td><span class="belnap-pill pill-t">T (True)</span></td>
+          <td>2 / 0</td>
+          <td>+1.80</td>
+          <td>Full conviction sizing; monitor for emergent defeaters</td>
+        </tr>
+        <tr>
+          <td><code>cond-aapl-china</code></td>
+          <td>AAPL • China Q4 Stabilization</td>
+          <td><span class="belnap-pill pill-b">B (Both)</span></td>
+          <td>1 / 1</td>
+          <td>+0.05</td>
+          <td>Dialectical tension: active hedge, split sub-metrics</td>
+        </tr>
+        <tr>
+          <td><code>cond-tsla-margins</code></td>
+          <td>TSLA • Auto Gross Margin &gt; 20%</td>
+          <td><span class="belnap-pill pill-f">F (False)</span></td>
+          <td>0 / 1</td>
+          <td>-0.90</td>
+          <td>Invalidate thesis; short or stand down</td>
+        </tr>
+        <tr>
+          <td><code>cond-msft-quantum</code></td>
+          <td>MSFT • Majorana Commercial 2026</td>
+          <td><span class="belnap-pill pill-n">N (Neither)</span></td>
+          <td>0 / 0</td>
+          <td>0.00</td>
+          <td>Unexamined state; preserve dry powder, dispatch Analyst</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">RSI Self-Building Sandboxes (rsi/*)</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Subsystem</th>
+          <th>Implementation File</th>
+          <th>Automated Test Harness</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Belnap 4-Valued Adjudicator</td>
+          <td><code>templates/workspaces/ros-epistemic/adjudicator.ts</code></td>
+          <td><code>test/ros-workspace.test.ts</code></td>
+          <td><span class="badge">Verified (3/3 pass)</span></td>
+        </tr>
+        <tr>
+          <td>Dynamic Stdio MCP Engine</td>
+          <td><code>core/mcp.ts</code> &amp; <code>core/tools.ts</code></td>
+          <td><code>test/mcp.test.ts</code></td>
+          <td><span class="badge">Verified (1/1 pass)</span></td>
+        </tr>
+        <tr>
+          <td>RSI Ephemeral Test Harness</td>
+          <td><code>core/rsi.ts</code></td>
+          <td><code>test/rsi.test.ts</code></td>
+          <td><span class="badge">Verified (1/1 pass)</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

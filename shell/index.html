@@ -109,6 +109,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stro
 .face{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--s2);border:1px solid var(--line);font-weight:600;flex:none}
 .face.lg{width:72px;height:72px;font-size:calc(22px*var(--scale))}
 .face.me{border-color:var(--accent);color:var(--accent)}
+.face.sm{width:26px;height:26px;font-size:12px}
+.avatar-btn{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;margin-bottom:4px;border:1px solid transparent;background:none;cursor:pointer}
+.avatar-btn:hover{border-color:var(--accent)}
 
 /* canvas content */
 .doc h1{font-size:calc(22px*var(--scale));font-weight:600;margin:0 0 4px;line-height:1.25}
@@ -285,11 +288,14 @@ function md(src){
 /* ---------- render ---------- */
 function rail(){
   var needs=D.seats.some(function(s){return s.status==='needs'});
-  var items=[['chat','Conversation'],['seats','Seats'],['schedules','Schedules'],['library','Library'],['memory','Memory'],['connections','Connections'],['activity','Activity'],['health','Health'],['you','You']];
-  $('#rail').innerHTML=items.map(function(it){
+  var items=[['chat','Conversation'],['seats','Seats'],['schedules','Schedules'],['library','Library'],['memory','Memory'],['connections','Connections'],['activity','Activity'],['health','Health']];
+  var navHtml = '<button class="avatar-btn" data-act="pop" data-arg="userpop" title="Switch Person: '+h(D.me.name)+'" aria-label="User"><span class="face me sm">'+h(D.me.name[0].toUpperCase())+'</span></button>';
+  navHtml += items.map(function(it){
     var cur=(S.view===it[0])||(it[0]==='chat'&&S.view==='threads');
-    return '<button class="'+(it[0]==='you'?'push':'')+'" data-act="view" data-arg="'+it[0]+'" title="'+it[1]+'" aria-label="'+it[1]+'" aria-current="'+cur+'">'+ic(it[0])+((it[0]==='seats'&&needs)||(it[0]==='schedules'&&D.schedules.some(function(x){return x.state==='proposed'}))?'<span class="badge"></span>':'')+'</button>';
+    return '<button data-act="view" data-arg="'+it[0]+'" title="'+it[1]+'" aria-label="'+it[1]+'" aria-current="'+cur+'">'+ic(it[0])+((it[0]==='seats'&&needs)||(it[0]==='schedules'&&D.schedules.some(function(x){return x.state==='proposed'}))?'<span class="badge"></span>':'')+'</button>';
   }).join('');
+  navHtml += '<button class="push" data-act="view" data-arg="you" title="You ('+h(D.me.name)+')" aria-label="You" aria-current="'+(S.view==='you')+'">'+ic('you')+'</button>';
+  $('#rail').innerHTML=navHtml;
 }
 function msgHtml(m){
   var you=m.from.kind==='person'&&m.from.id===D.me.id, sys=m.from.kind==='system', s=m.from.kind==='seat'?seat(m.from.id):null;
@@ -528,6 +534,23 @@ function layer(){
        :'<div class="muted">'+(PEOPLE.length?'Who is using it?':(S.err||'Loading…'))+'</div><div class="faces">'+PEOPLE.map(function(x){return '<button data-act="pick" data-arg="'+x.id+'"><span class="face lg">'+h(x.name[0].toUpperCase())+'</span><span class="small">'+h(x.name)+'</span></button>'}).join('')+'</div>')+'</div></div>';
   }
   else if(S.pop==='palette'){out='<div class="overlay" data-act="closepop"><div class="palette" data-act="noop"><input id="q" placeholder="Jump to a seat, artifact or thread" aria-label="Search" autocomplete="off"><div class="res" id="res"></div></div></div>';}
+  else if(S.pop==='userpop'){
+    out='<div class="overlay" data-act="closepop"><div class="palette" style="max-width:360px;padding:16px;background:var(--s1);border-radius:14px" data-act="noop">' +
+      '<div class="strong" style="font-size:16px;margin-bottom:8px;display:flex;align-items:center;gap:8px"><span class="face me sm">'+h(D.me.name[0].toUpperCase())+'</span><span>'+h(D.me.name)+'</span><span class="small muted" style="font-weight:normal">(Current)</span></div>' +
+      '<div class="small muted" style="margin-bottom:12px">Switch to an independent person / workspace:</div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">' +
+      D.people.map(function(p){
+        var isCur = p.id === D.me.id;
+        return '<button class="btn '+(isCur?'primary':'')+'" data-act="switchperson" data-arg="'+p.id+'" style="display:flex;align-items:center;gap:6px">' +
+          '<span class="face sm">'+h(p.name[0].toUpperCase())+'</span><span>'+h(p.name)+'</span>' +
+          '</button>';
+      }).join('') +
+      '</div>' +
+      '<div style="border-top:1px solid var(--line);padding-top:10px;display:flex;justify-content:space-between">' +
+      '<button class="btn small" data-act="logout">Sign out</button>' +
+      '<button class="btn small" data-act="closepop">Close</button>' +
+      '</div></div></div>';
+  }
   var f=keepCapture();
   $('#layer').innerHTML=out;
   keepRestore($('#layer'),f);
@@ -611,6 +634,20 @@ var A={
  addperson:function(){api('POST','/api/people',{name:S.keep.person||''}).then(function(){S.keep.person='';toast('Added');}).catch(fail);},
  pick:function(a){S.pick=a||null;S.err='';S.keep.pass='';layer();},
  login:function(){api('POST','/api/login',{person:S.pick,passphrase:S.keep.pass||''}).then(function(){S.keep.pass='';S.err='';boot();}).catch(function(e){S.err=e.message;layer();});},
+ switchperson:function(pid){
+   if(pid === D.me.id){ S.pop=null; layer(); return; }
+   api('POST','/api/logout',{}).then(function(){
+     D=null;S.thread=null;S.art=null;S.pop=null;
+     if(stream){stream.close();stream=null;}
+     return api('GET','/api/people');
+   }).then(function(r){
+     PEOPLE=r.people;
+     S.pick=pid;
+     layer();
+     var passEl = $('#pass');
+     if(passEl) passEl.focus();
+   }).catch(fail);
+ },
  logout:function(){api('POST','/api/logout',{}).then(function(){D=null;S.thread=null;S.art=null;S.pick=null;if(stream){stream.close();stream=null;}boot();}).catch(fail);},
  send:function(){
    var k='msg:'+(S.thread||'new'),v=(S.keep[k]||'').trim();if(!v||S.sending)return;
